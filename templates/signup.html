@@ -1,88 +1,128 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Sign Up - Code Genie</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='login.css') }}">
+
+    <style>
+        .password-wrapper {
+            position: relative;
+            width: 100%;
+            margin-bottom: 18px;
+        }
+        .password-wrapper input {
+            width: 100%;
+            margin-bottom: 0 !important;
+            padding-right: 46px !important;
+            box-sizing: border-box;
+        }
+        .toggle-eye {
+            position: absolute;
+            right: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: transparent !important;
+            border: none !important;
+            box-shadow: none !important;
+            width: auto !important;
+            padding: 0 !important;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            color: #666;
+            transition: color 0.2s;
+            z-index: 10;
+        }
+        .toggle-eye:hover {
+            background: transparent !important;
+            color: #222;
+            transform: translateY(-50%) !important;
+            box-shadow: none !important;
+        }
+    </style>
 </head>
 
 <body>
+    <div class="login-container">
 
-<div class="login-container">
+        <h1>Code Genie</h1>
+        <p class="subtitle">Create your account</p>
 
-    <h1>Code Genie</h1>
-    <p class="subtitle">Create your account</p>
+        <form method="POST">
 
-    <form method="POST" autocomplete="off">
+            <input
+                type="text"
+                name="name"
+                placeholder="Enter your full name"
+                required
+                autocomplete="name"
+            >
 
-        <!-- Fake autofill blockers -->
-        <input type="text" name="fakeuser" style="display:none">
-        <input type="password" name="fakepass" style="display:none">
+            <input
+                type="email"
+                name="email"
+                placeholder="Enter your email"
+                required
+                autocomplete="email"
+            >
 
-        <input type="text"
-               name="name"
-               placeholder="Enter your full name"
-               autocomplete="off"
-               required>
+            <div class="password-wrapper">
+                <input
+                    type="password"
+                    name="password"
+                    id="password"
+                    placeholder="Create password"
+                    required
+                    minlength="6"
+                    autocomplete="new-password"
+                >
+                <button type="button" class="toggle-eye" onclick="togglePassword('password', this)">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18"
+                        viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                        <circle cx="12" cy="12" r="3"/>
+                    </svg>
+                </button>
+            </div>
 
-        <input type="email"
-               name="email"
-               placeholder="Enter your email"
-               autocomplete="off"
-               required>
+            {% if error %}
+                <p class="error-message">{{ error }}</p>
+            {% endif %}
 
-        <!-- Password with show/hide -->
-        <div style="position:relative;">
-            <input type="password"
-                   name="password"
-                   id="password"
-                   placeholder="Create password"
-                   required
-                   autocomplete="new-password"
-                   style="width:100%; padding-right:40px;">
+            <button type="submit">Sign Up</button>
 
-            <span onclick="togglePassword()"
-                  style="position:absolute; right:10px; top:50%; transform:translateY(-50%); cursor:pointer;">
-                👁️
-            </span>
-        </div>
+        </form>
 
-        <!-- Password validation -->
-        <p id="passwordError"
-           style="color:red; font-size:13px; display:none;">
-            Password must be at least 6 characters
+        <p class="signup-text">
+            Already have an account?
+            <a href="{{ url_for('login') }}">Sign In</a>
         </p>
 
-        <button type="submit">Sign Up</button>
+    </div>
 
-    </form>
-
-    <p class="signup-text">
-        Already have an account?
-        <a href="{{ url_for('login') }}">Sign In</a>
-    </p>
-
-</div>
-
-<script>
-    // Password validation
-    document.querySelector("form").addEventListener("submit", function(e) {
-        const password = document.getElementById("password").value;
-        const error = document.getElementById("passwordError");
-
-        if (password.length < 6) {
-            e.preventDefault();
-            error.style.display = "block";
-        } else {
-            error.style.display = "none";
+    <script>
+        function togglePassword(fieldId, btn) {
+            const input = document.getElementById(fieldId);
+            const isHidden = input.type === 'password';
+            input.type = isHidden ? 'text' : 'password';
+            btn.innerHTML = isHidden
+                ? `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18"
+                        viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8 a18.45 18.45 0 0 1 5.06-5.94"/>
+                        <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8 a18.5 18.5 0 0 1-2.16 3.19"/>
+                        <line x1="1" y1="1" x2="23" y2="23"/>
+                   </svg>`
+                : `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18"
+                        viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                        <circle cx="12" cy="12" r="3"/>
+                   </svg>`;
         }
-    });
-
-    // Show/Hide password
-    function togglePassword() {
-        const pwd = document.getElementById("password");
-        pwd.type = (pwd.type === "password") ? "text" : "password";
-    }
-</script>
-
+    </script>
 </body>
 </html>

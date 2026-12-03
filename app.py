@@ -3,7 +3,6 @@ import sqlite3
 import requests
 import re
 import os
-import database
 from datetime import datetime
 from dotenv import load_dotenv
 
@@ -13,7 +12,7 @@ DB_PATH = os.path.join(BASE_DIR, "users.db")
 load_dotenv()
 
 app = Flask(__name__)
-app.secret_key = os.environ.get("SECRET_KEY", "fallback_secret")
+app.secret_key = os.getenv("SECRET_KEY", "change-me-in-production")
 
 HF_TOKEN = os.getenv("HF_TOKEN")
 HF_API_URL = "https://router.huggingface.co/v1/chat/completions"
@@ -22,9 +21,6 @@ HEADERS = {
     "Content-Type": "application/json"
 }
 
-@app.route("/")
-def index():
-    return redirect(url_for("login"))
 # ─────────────────────────────────────
 # DB HELPER
 # ─────────────────────────────────────
@@ -98,71 +94,76 @@ def explain_code(code, language="Python"):
         return f"Connection error: {str(e)}"
 
 # ─────────────────────────────────────
+# ROOT — redirect to login
+# ─────────────────────────────────────
+@app.route('/')
+def index():
+    return redirect(url_for('login'))
+
+# ─────────────────────────────────────
 # LOGIN
 # ─────────────────────────────────────
-@app.route("/login", methods=["GET", "POST"])
+@app.route('/login', methods=['GET', 'POST'])
 def login():
+    if 'user' in session:
+        return redirect(url_for('home'))
+    error = None
     if request.method == "POST":
-        email = request.form.get("user_email")
-        password = request.form.get("user_password")
-
+        email = request.form['email']
+        password = request.form['password']
         conn = get_db()
-        cursor = conn.cursor()
-
-        cursor.execute("SELECT * FROM users WHERE email=? AND password=?", (email, password))
-        user = cursor.fetchone()
-
+        user = conn.execute(
+            "SELECT * FROM users WHERE email=?", (email,)
+        ).fetchone()
         conn.close()
-
-        if user:
-            session['user'] = user[1]     # name
-            session['user_id'] = user[0]  # 🔥 VERY IMPORTANT FIX
-            return redirect(url_for("home"))
+        if user is None:
+            error = "User not found. Please sign up."
+        elif password != user['password']:
+            error = "Incorrect password."
         else:
-            return render_template("login.html", error="Invalid email or password")
-
-    return render_template("login.html")
+            session['user'] = user['name']
+            session['user_id'] = user['id']
+            log_activity(user['id'], user['name'], "Login", "User logged in")
+            return redirect(url_for('home'))
+    return render_template("login.html", error=error)
 
 # ─────────────────────────────────────
 # SIGNUP
 # ─────────────────────────────────────
-@app.route("/signup", methods=["GET", "POST"])
+@app.route('/signup', methods=['GET', 'POST'])
 def signup():
+    if 'user' in session:
+        return redirect(url_for('home'))
+    error = None
     if request.method == "POST":
-        name = request.form.get("name")
-        email = request.form.get("email")
-        password = request.form.get("password")
-
+        name = request.form['name']
+        email = request.form['email']
+        password = request.form['password']
         conn = get_db()
-        cursor = conn.cursor()
-
-        try:
-            cursor.execute(
-                "INSERT INTO users (name, email, password) VALUES (?, ?, ?)",
-                (name, email, password)
-            )
-            conn.commit()
-
-            # ✅ Auto login after signup
-            session['user'] = name
-            session['user_id'] = cursor.lastrowid
-
-            return redirect(url_for("home"))
-
-        except sqlite3.IntegrityError:
-            return render_template("signup.html", error="Email already exists")
-
-        finally:
+        existing = conn.execute("SELECT * FROM users WHERE email=?", (email,)).fetchone()
+        if existing:
             conn.close()
-
-    return render_template("signup.html")
+            error = "Email already registered. Please sign in."
+            return render_template("signup.html", error=error)
+        conn.execute(
+            "INSERT INTO users(name, email, password) VALUES(?,?,?)",
+            (name, email, password)
+        )
+        conn.commit()
+        user = conn.execute("SELECT * FROM users WHERE email=?", (email,)).fetchone()
+        conn.close()
+        session['user'] = name
+        session['user_id'] = user['id']
+        log_activity(user['id'], name, "Signup", "New user registered")
+        return redirect(url_for('home'))
+    return render_template("signup.html", error=error)
 
 # ─────────────────────────────────────
 # HOME
 # ─────────────────────────────────────
-@app.route('/home')
+@app.route('/home', methods=['GET'])
 def home():
-    if 'user' not in session or 'user_id' not in session:
+    if 'user' not in session:
         return redirect(url_for('login'))
     return render_template("home.html", user=session['user'])
 
@@ -171,7 +172,7 @@ def home():
 # ─────────────────────────────────────
 @app.route('/generate-page', methods=['GET', 'POST'])
 def generate_page():
-    if 'user' not in session or 'user_id' not in session:
+    if 'user' not in session:
         return redirect(url_for('login'))
 
     generated_code = ""
@@ -187,7 +188,6 @@ def generate_page():
 
         if action == "generate":
             generated_code = generate_code(prompt, language)
-            # Save to history
             conn = get_db()
             conn.execute(
                 "INSERT INTO code_history(user_id, user_name, language, prompt, generated_code) VALUES(?,?,?,?,?)",
@@ -215,7 +215,7 @@ def generate_page():
 # ─────────────────────────────────────
 @app.route('/feedback', methods=['GET', 'POST'])
 def feedback():
-    if 'user' not in session or 'user_id' not in session:
+    if 'user' not in session:
         return redirect(url_for('login'))
 
     success = False
@@ -239,30 +239,24 @@ def feedback():
 # ─────────────────────────────────────
 @app.route('/profile')
 def profile():
-    if 'user' not in session or 'user_id' not in session:
+    if 'user' not in session:
         return redirect(url_for('login'))
 
     conn = get_db()
-
     user_info = conn.execute(
-        "SELECT * FROM users WHERE id=?",
-        (session['user_id'],)
+        "SELECT * FROM users WHERE id=?", (session['user_id'],)
     ).fetchone()
-
     history = conn.execute(
         "SELECT * FROM code_history WHERE user_id=? ORDER BY timestamp DESC LIMIT 10",
         (session['user_id'],)
     ).fetchall()
-
     feedbacks = conn.execute(
         "SELECT * FROM feedback WHERE user_id=? ORDER BY timestamp DESC",
         (session['user_id'],)
     ).fetchall()
-
     conn.close()
 
-    return render_template(
-        "profile.html",
+    return render_template("profile.html",
         user=session['user'],
         user_info=user_info,
         history=history,
@@ -274,10 +268,12 @@ def profile():
 # ─────────────────────────────────────
 @app.route('/admin/login', methods=['GET', 'POST'])
 def admin_login():
+    if 'admin' in session:
+        return redirect(url_for('admin_dashboard'))
     error = None
     if request.method == "POST":
-        username = request.form.get("admin_username")
-        password = request.form.get("admin_password")
+        username = request.form['username']
+        password = request.form['password']
         conn = get_db()
         admin = conn.execute(
             "SELECT * FROM admins WHERE username=? AND password=?",
@@ -294,57 +290,41 @@ def admin_login():
 # ─────────────────────────────────────
 # ADMIN DASHBOARD
 # ─────────────────────────────────────
-@app.route('/admin/dashboard')
+@app.route('/admin/dashboard', methods=['GET'])
 def admin_dashboard():
     if 'admin' not in session:
         return redirect(url_for('admin_login'))
 
     conn = get_db()
 
-    # Stats
     total_users = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
     total_generations = conn.execute("SELECT COUNT(*) FROM code_history").fetchone()[0]
     total_feedback = conn.execute("SELECT COUNT(*) FROM feedback").fetchone()[0]
     total_logs = conn.execute("SELECT COUNT(*) FROM activity_logs").fetchone()[0]
 
-    # All users
     users = conn.execute("SELECT * FROM users ORDER BY created_at DESC").fetchall()
+    history = conn.execute("SELECT * FROM code_history ORDER BY timestamp DESC LIMIT 20").fetchall()
+    feedbacks = conn.execute("SELECT * FROM feedback ORDER BY timestamp DESC").fetchall()
+    logs = conn.execute("SELECT * FROM activity_logs ORDER BY timestamp DESC LIMIT 50").fetchall()
 
-    # Recent code history
-    history = conn.execute(
-        "SELECT * FROM code_history ORDER BY timestamp DESC LIMIT 20"
-    ).fetchall()
-
-    # All feedback
-    feedbacks = conn.execute(
-        "SELECT * FROM feedback ORDER BY timestamp DESC"
-    ).fetchall()
-
-    # Activity logs
-    logs = conn.execute(
-        "SELECT * FROM activity_logs ORDER BY timestamp DESC LIMIT 50"
-    ).fetchall()
-
-    # Language usage for chart
-    lang_data = conn.execute(
+    # ✅ Convert to plain dicts so Jinja2 can render inside <script> tags
+    lang_data = [dict(r) for r in conn.execute(
         "SELECT language, COUNT(*) as count FROM code_history GROUP BY language"
-    ).fetchall()
+    ).fetchall()]
 
-    # Daily activity for chart (last 7 days)
-    daily_data = conn.execute("""
+    daily_data = [dict(r) for r in conn.execute("""
         SELECT DATE(timestamp) as day, COUNT(*) as count
         FROM code_history
         GROUP BY DATE(timestamp)
         ORDER BY day DESC LIMIT 7
-    """).fetchall()
+    """).fetchall()]
 
-    # Rating distribution for chart
-    rating_data = conn.execute("""
+    rating_data = [dict(r) for r in conn.execute("""
         SELECT rating, COUNT(*) as count
         FROM feedback
         GROUP BY rating
         ORDER BY rating DESC
-    """).fetchall()
+    """).fetchall()]
 
     conn.close()
 
@@ -377,54 +357,58 @@ def admin_logout():
 def logout():
     if 'user_id' in session:
         log_activity(session['user_id'], session['user'], "Logout", "User logged out")
-
-    session.clear()  # 🔥 clears everything
-
+    session.clear()
     return redirect(url_for('login'))
 
+# ─────────────────────────────────────
+# INIT DB
+# ─────────────────────────────────────
+def init_db():
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute("""CREATE TABLE IF NOT EXISTS users(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        email TEXT UNIQUE NOT NULL,
+        password TEXT NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)""")
+    cursor.execute("""CREATE TABLE IF NOT EXISTS code_history(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER,
+        user_name TEXT,
+        language TEXT,
+        prompt TEXT,
+        generated_code TEXT,
+        timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP)""")
+    cursor.execute("""CREATE TABLE IF NOT EXISTS feedback(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER,
+        user_name TEXT,
+        message TEXT,
+        rating INTEGER,
+        timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP)""")
+    cursor.execute("""CREATE TABLE IF NOT EXISTS activity_logs(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER,
+        user_name TEXT,
+        action TEXT,
+        details TEXT,
+        timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP)""")
+    cursor.execute("""CREATE TABLE IF NOT EXISTS admins(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        username TEXT UNIQUE NOT NULL,
+        password TEXT NOT NULL)""")
+    cursor.execute(
+        "INSERT OR IGNORE INTO admins(username, password) VALUES(?, ?)",
+        (os.getenv("ADMIN_USERNAME", "admin"), os.getenv("ADMIN_PASSWORD", "change-me"))
+    )
+    conn.commit()
+    conn.close()
 
-# def init_db():
-#     conn = sqlite3.connect(DB_PATH)
-#     cursor = conn.cursor()
-#     cursor.execute("""CREATE TABLE IF NOT EXISTS users(
-#         id INTEGER PRIMARY KEY AUTOINCREMENT,
-#         name TEXT NOT NULL,
-#         email TEXT UNIQUE NOT NULL,
-#         password TEXT NOT NULL,
-#         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)""")
-#     cursor.execute("""CREATE TABLE IF NOT EXISTS code_history(
-#         id INTEGER PRIMARY KEY AUTOINCREMENT,
-#         user_id INTEGER,
-#         user_name TEXT,
-#         language TEXT,
-#         prompt TEXT,
-#         generated_code TEXT,
-#         timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP)""")
-#     cursor.execute("""CREATE TABLE IF NOT EXISTS feedback(
-#         id INTEGER PRIMARY KEY AUTOINCREMENT,
-#         user_id INTEGER,
-#         user_name TEXT,
-#         message TEXT,
-#         rating INTEGER,
-#         timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP)""")
-#     cursor.execute("""CREATE TABLE IF NOT EXISTS activity_logs(
-#         id INTEGER PRIMARY KEY AUTOINCREMENT,
-#         user_id INTEGER,
-#         user_name TEXT,
-#         action TEXT,
-#         details TEXT,
-#         timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP)""")
-#     cursor.execute("""CREATE TABLE IF NOT EXISTS admins(
-#         id INTEGER PRIMARY KEY AUTOINCREMENT,
-#         username TEXT UNIQUE NOT NULL,
-#         password TEXT NOT NULL)""")
-#     cursor.execute("INSERT OR IGNORE INTO admins(username, password) VALUES('admin', 'admin123')")
-#     conn.commit()
-#     conn.close()
+init_db()
+
 # ─────────────────────────────────────
 # RUN
 # ─────────────────────────────────────
-# init_db()
-
 if __name__ == '__main__':
     app.run(debug=True)

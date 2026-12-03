@@ -533,19 +533,22 @@ new Chart(document.getElementById('dailyChart'), {
             x: {
                 ticks: {
                     color: 'rgba(255,255,255,0.6)',
-                    autoSkip: true,          // 🔥 skips extra labels
-                    maxTicksLimit: 7,        // 🔥 limits number of dates
-                    maxRotation: 0,          // 🔥 keeps text straight
+                    maxRotation: 0,
                     minRotation: 0,
-                    callback: function(value, index, values) {
+                    font: { size: 10 },
+                    callback: function(value, index, ticks) {
+                        // Show only MM-DD, drop the year
                         const label = this.getLabelForValue(value);
-                        return label.slice(5); // 🔥 shows MM-DD instead of full date
+                        return label ? label.slice(5) : '';
                     }
                 },
                 grid: { color: 'rgba(255,255,255,0.05)' }
             },
             y: {
-                ticks: { color: 'rgba(255,255,255,0.6)' },
+                ticks: {
+                    color: 'rgba(255,255,255,0.6)',
+                    stepSize: 1
+                },
                 grid: { color: 'rgba(255,255,255,0.05)' }
             }
         }

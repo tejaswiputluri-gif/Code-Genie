@@ -1,9 +1,11 @@
 import sqlite3
+import os
 
+# Connect to database
 conn = sqlite3.connect("users.db")
 cursor = conn.cursor()
 
-# Users table
+# -------------------- USERS TABLE --------------------
 cursor.execute("""
 CREATE TABLE IF NOT EXISTS users(
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -14,7 +16,7 @@ CREATE TABLE IF NOT EXISTS users(
 )
 """)
 
-# Code history table
+# -------------------- CODE HISTORY TABLE --------------------
 cursor.execute("""
 CREATE TABLE IF NOT EXISTS code_history(
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -28,7 +30,7 @@ CREATE TABLE IF NOT EXISTS code_history(
 )
 """)
 
-# Feedback table
+# -------------------- FEEDBACK TABLE --------------------
 cursor.execute("""
 CREATE TABLE IF NOT EXISTS feedback(
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -41,7 +43,7 @@ CREATE TABLE IF NOT EXISTS feedback(
 )
 """)
 
-# Activity logs table
+# -------------------- ACTIVITY LOGS TABLE --------------------
 cursor.execute("""
 CREATE TABLE IF NOT EXISTS activity_logs(
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -54,7 +56,7 @@ CREATE TABLE IF NOT EXISTS activity_logs(
 )
 """)
 
-# Admin table
+# -------------------- ADMIN TABLE --------------------
 cursor.execute("""
 CREATE TABLE IF NOT EXISTS admins(
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -63,11 +65,14 @@ CREATE TABLE IF NOT EXISTS admins(
 )
 """)
 
-# Insert default admin (username: admin, password: admin123)
+# -------------------- INSERT DEFAULT ADMIN --------------------
 cursor.execute("""
-INSERT OR IGNORE INTO admins(username, password) VALUES('admin', 'admin123')
-""")
+INSERT OR IGNORE INTO admins(username, password)
+VALUES (?, ?)
+""", (os.getenv("ADMIN_USERNAME", "admin"), os.getenv("ADMIN_PASSWORD", "change-me")))
 
+# Save changes and close connection
 conn.commit()
 conn.close()
+
 print("Database updated successfully!")

@@ -1,58 +1,99 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Home - Code Genie</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='home.css') }}">
+
+    <style>
+        /* ✅ Fix: name and avatar side by side */
+        .nav-right {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .nav-right span {
+            font-size: 15px;
+            font-weight: 600;
+            color: white;
+            white-space: nowrap;
+        }
+
+        .profile {
+            width: 42px;
+            height: 42px;
+            background: #00c6ff;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+            font-size: 17px;
+            color: white;
+            flex-shrink: 0;
+        }
+    </style>
 </head>
+
 <body>
 
-<!-- Navbar -->
-<div class="navbar">
-    <h1>⚡ Code Genie Dashboard</h1>
-    <div style="display:flex; align-items:center; gap:15px;">
-        <span>👋 {{ user }}</span>
-        <div class="profile">{{ user[0] | upper }}</div>
-    </div>
-</div>
+    <!-- Navbar -->
+    <div class="navbar">
+        <h1>⚡ Code Genie Dashboard</h1>
 
-<!-- Main Content -->
-<div class="main">
-
-    <div class="welcome">Welcome back, {{ user }}! 🎉</div>
-    <div class="subtitle">Your AI Explainer & Code Generator workspace.</div>
-
-    <!-- Cards -->
-    <div class="cards">
-
-        <a href="{{ url_for('generate_page') }}" class="card-link">
-            <div class="card">
-                <div style="font-size:32px; margin-bottom:12px;">⚡</div>
-                <h3>Generate Code</h3>
-                <p>Create code instantly in 5 languages using AI.</p>
-            </div>
-        </a>
-
-        <a href="{{ url_for('profile') }}" class="card-link">
-            <div class="card">
-                <div style="font-size:32px; margin-bottom:12px;">👤</div>
-                <h3>My Profile</h3>
-                <p>View your code history and activity.</p>
-            </div>
-        </a>
-
-        <a href="{{ url_for('feedback') }}" class="card-link">
-            <div class="card">
-                <div style="font-size:32px; margin-bottom:12px;">💬</div>
-                <h3>Give Feedback</h3>
-                <p>Share your experience with Code Genie.</p>
-            </div>
-        </a>
-
+        <!-- ✅ Fixed: name and avatar now side by side -->
+        <div class="nav-right">
+            <span>👋 {{ user }}</span>
+            <div class="profile">{{ user[0] | upper }}</div>
+        </div>
     </div>
 
-    <a href="{{ url_for('logout') }}" class="logout">Logout</a>
+    <!-- Main Content -->
+    <div class="main">
 
-</div>
+        <div class="welcome">
+            Welcome back, {{ user }}! 🎉
+        </div>
+
+        <div class="subtitle">
+            Your AI Explainer & Code Generator workspace.
+        </div>
+
+        <!-- Cards Section -->
+        <div class="cards">
+
+            <a href="{{ url_for('generate_page') }}" class="card-link">
+                <div class="card">
+                    <div class="icon">⚡</div>
+                    <h3>Generate Code</h3>
+                    <p>Create code instantly in 5 languages using AI.</p>
+                </div>
+            </a>
+
+            <a href="{{ url_for('profile') }}" class="card-link">
+                <div class="card">
+                    <div class="icon">👤</div>
+                    <h3>My Profile</h3>
+                    <p>View your code history and activity.</p>
+                </div>
+            </a>
+
+            <a href="{{ url_for('feedback') }}" class="card-link">
+                <div class="card">
+                    <div class="icon">💬</div>
+                    <h3>Give Feedback</h3>
+                    <p>Share your experience with Code Genie.</p>
+                </div>
+            </a>
+
+        </div>
+
+        <!-- Logout -->
+        <a href="{{ url_for('logout') }}" class="logout">Logout</a>
+
+    </div>
 
 </body>
 </html>

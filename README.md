@@ -1,3 +1,5 @@
+# Code-Genie
+
 # 🚀 Code Genie – AI Code Generator & Explainer
 
 ## 📌 Overview
